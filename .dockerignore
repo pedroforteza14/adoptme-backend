@@ -1,0 +1,33 @@
+# Dependencias: se reinstalan dentro de la imagen con npm ci
+node_modules
+npm-debug.log*
+
+# Control de versiones y CI
+.git
+.gitignore
+.github
+
+# Tests y artefactos de desarrollo (no van a la imagen de producción)
+test
+coverage
+.mocharc*
+.mongodb-binaries
+
+# Configuración local y secretos
+.env
+.env.*
+!.env.example
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# Documentación y ruido del sistema
+*.md
+!README.md
+.DS_Store
+.vscode
+.idea
+# Solo la carpeta docs de la raíz; src/docs contiene el spec de Swagger y sí va a la imagen
+/docs

@@ -1,0 +1,190 @@
+components:
+  schemas:
+    Adoption:
+      type: object
+      properties:
+        _id:
+          type: string
+          description: Id autogenerado por MongoDB
+          example: 6a70ab42afe08feac9cee0ef
+        owner:
+          type: string
+          description: Id del usuario que adopta
+          example: 6a70ab42afe08feac9cee0e2
+        pet:
+          type: string
+          description: Id de la mascota adoptada
+          example: 6a70ab42afe08feac9cee0e5
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        error:
+          type: string
+          description: Detalle del error devuelto por el endpoint
+    NotFoundResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+      example:
+        status: error
+        error: Adoption not found
+    BadRequestResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+      example:
+        status: error
+        error: Invalid adoption id format
+    ServerErrorResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+      example:
+        status: error
+        error: Internal server error
+
+paths:
+  /api/adoptions:
+    get:
+      summary: Lista todas las adopciones registradas
+      tags:
+        - Adoptions
+      responses:
+        '200':
+          description: Listado obtenido correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  payload:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Adoption'
+        '500':
+          description: Error interno al consultar la base
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerErrorResponse'
+
+  /api/adoptions/{aid}:
+    get:
+      summary: Devuelve una adopción por su id
+      tags:
+        - Adoptions
+      parameters:
+        - name: aid
+          in: path
+          required: true
+          description: Id de la adopción
+          schema:
+            type: string
+          example: 6a70ab42afe08feac9cee0ef
+      responses:
+        '200':
+          description: Adopción encontrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  payload:
+                    $ref: '#/components/schemas/Adoption'
+        '400':
+          description: El id no tiene formato de ObjectId válido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse'
+        '404':
+          description: No existe una adopción con ese id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundResponse'
+
+  /api/adoptions/{uid}/{pid}:
+    post:
+      summary: Registra la adopción de una mascota por parte de un usuario
+      description: >
+        Valida que ambos ids existan y que la mascota no esté adoptada.
+        Como efecto, agrega la mascota al usuario, marca la mascota como
+        adoptada con su nuevo dueño y persiste el registro de adopción.
+      tags:
+        - Adoptions
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          description: Id del usuario adoptante
+          schema:
+            type: string
+        - name: pid
+          in: path
+          required: true
+          description: Id de la mascota a adoptar
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Adopción registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                    example: Pet adopted
+                  payload:
+                    $ref: '#/components/schemas/Adoption'
+        '400':
+          description: Id mal formado, o la mascota ya fue adoptada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                mascotaYaAdoptada:
+                  summary: La mascota ya tiene dueño
+                  value:
+                    status: error
+                    error: Pet is already adopted
+                idInvalido:
+                  summary: Id de usuario mal formado
+                  value:
+                    status: error
+                    error: Invalid user id format
+        '404':
+          description: El usuario o la mascota no existen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                usuarioInexistente:
+                  summary: No existe el usuario
+                  value:
+                    status: error
+                    error: User not found
+                mascotaInexistente:
+                  summary: No existe la mascota
+                  value:
+                    status: error
+                    error: Pet not found

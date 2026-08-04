@@ -1,0 +1,27 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: adoptme-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  api:
+    build: .
+    image: adoptme:1.0.0
+    container_name: adoptme-api
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    environment:
+      PORT: 8080
+      MONGO_URL: mongodb://mongo:27017/adoptme
+      JWT_SECRET: secreto_local_de_desarrollo
+      NODE_ENV: production
+    ports:
+      - "8080:8080"
+
+volumes:
+  mongo-data:

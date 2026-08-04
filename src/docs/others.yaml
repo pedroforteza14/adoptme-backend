@@ -1,0 +1,141 @@
+paths:
+  /health:
+    get:
+      summary: Estado del servicio, usado por el HEALTHCHECK del contenedor
+      tags:
+        - Mocks
+      responses:
+        '200':
+          description: El servicio está arriba
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  uptime:
+                    type: number
+                    example: 20.03
+
+  /api/users:
+    get:
+      summary: Lista todos los usuarios
+      tags:
+        - Users
+      responses:
+        '200':
+          description: Listado de usuarios
+
+  /api/users/{uid}:
+    get:
+      summary: Devuelve un usuario por id
+      tags:
+        - Users
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Usuario encontrado
+        '400':
+          description: Id mal formado
+        '404':
+          description: Usuario inexistente
+
+  /api/pets:
+    get:
+      summary: Lista todas las mascotas
+      tags:
+        - Pets
+      responses:
+        '200':
+          description: Listado de mascotas
+    post:
+      summary: Crea una mascota
+      tags:
+        - Pets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - specie
+                - birthDate
+              properties:
+                name:
+                  type: string
+                  example: Nala
+                specie:
+                  type: string
+                  example: rabbit
+                birthDate:
+                  type: string
+                  format: date
+                  example: '2021-02-10'
+      responses:
+        '200':
+          description: Mascota creada
+        '400':
+          description: Faltan valores obligatorios
+
+  /api/mocks/mockingpets:
+    get:
+      summary: Genera mascotas falsas sin persistirlas
+      tags:
+        - Mocks
+      parameters:
+        - name: quantity
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Mascotas generadas en memoria
+
+  /api/mocks/mockingusers:
+    get:
+      summary: Genera usuarios falsos sin persistirlos
+      tags:
+        - Mocks
+      parameters:
+        - name: quantity
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Usuarios generados en memoria
+
+  /api/mocks/generateData:
+    post:
+      summary: Inserta en la base la cantidad indicada de usuarios y mascotas
+      tags:
+        - Mocks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                users:
+                  type: integer
+                  example: 2
+                pets:
+                  type: integer
+                  example: 2
+      responses:
+        '200':
+          description: Datos insertados
+        '400':
+          description: Valores inválidos
