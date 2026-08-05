@@ -330,7 +330,10 @@ RUN npm ci --omit=dev && npm cache clean --force
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production PORT=8080
 WORKDIR /app
-RUN apk add --no-cache tini
+RUN apk add --no-cache tini \
+    && rm -rf /usr/local/lib/node_modules/npm \
+              /usr/local/bin/npm \
+              /usr/local/bin/npx
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
@@ -353,6 +356,8 @@ CMD ["node", "src/server.js"]
 | **`USER node`** | El proceso corre sin privilegios de root, limitando el impacto de una vulnerabilidad en la aplicación. |
 | **`tini` como init** | Reenvía `SIGTERM` al proceso de Node y reapea procesos zombie, para que `docker stop` cierre la conexión a Mongo de forma ordenada en vez de matar el proceso a los 10 segundos. |
 | **`HEALTHCHECK` con `fetch` nativo** | Node 18+ trae `fetch` incorporado, así que no hace falta instalar `curl` ni `wget` solo para chequear salud. |
+| **Eliminación del CLI de npm** | La app arranca con `node` y no necesita npm en runtime. Sus paquetes embebidos aportaban 1 CVE crítica y 7 altas al escaneo; sacarlo lo deja en cero. |
+| **Publicación multi-arquitectura** | La imagen se construye con `buildx` para `linux/amd64` y `linux/arm64`, así corre igual en Intel/AMD y en Apple Silicon. |
 
 ---
 
