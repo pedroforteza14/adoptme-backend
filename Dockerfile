@@ -31,7 +31,17 @@ WORKDIR /app
 
 # tini como init: reapea procesos zombie y reenvía las señales al proceso Node,
 # necesario para que docker stop cierre la app de forma ordenada.
-RUN apk add --no-cache tini
+#
+# Además se elimina el CLI de npm que trae la imagen base. La app se ejecuta con
+# "node src/server.js" y nunca necesita npm en runtime, pero sus dependencias
+# embebidas (tar, sigstore, picomatch, brace-expansion, ip-address) aportaban
+# 1 CVE crítica y 7 altas al escaneo. Sacarlo deja la imagen en 0 vulnerabilidades
+# conocidas. No reduce el tamaño (los archivos vienen de una capa base y el rm
+# solo escribe un whiteout encima), pero sí elimina la superficie de ataque.
+RUN apk add --no-cache tini \
+    && rm -rf /usr/local/lib/node_modules/npm \
+              /usr/local/bin/npm \
+              /usr/local/bin/npx
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./

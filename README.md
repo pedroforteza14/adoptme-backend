@@ -8,7 +8,7 @@ Proyecto final de Backend: **tests funcionales** sobre `adoption.router.js` y **
 | Recurso | URL |
 | --- | --- |
 | Repositorio | https://github.com/pedroforteza14/adoptme-backend |
-| Imagen en DockerHub | _(pendiente de publicación)_ |
+| Imagen en DockerHub | https://hub.docker.com/r/pedroforteza14/adoptme |
 | Documentación interactiva | http://localhost:8080/api/docs (con el proyecto corriendo) |
 
 ---
@@ -130,25 +130,48 @@ docker compose down -v
 
 ### Opción 2 — imagen de DockerHub
 
+La imagen está publicada como **`pedroforteza14/adoptme`** y se distribuye para
+`linux/amd64` y `linux/arm64`, así que corre igual en Intel/AMD y en Apple Silicon.
+
 Descargar la imagen publicada:
 
 ```bash
-docker pull PENDIENTE_USUARIO/adoptme:1.0.0
+docker pull pedroforteza14/adoptme:1.0.0
 ```
 
-Ejecutarla apuntando a un MongoDB accesible:
+Necesita un MongoDB accesible. La forma más rápida es levantar uno en una red propia:
 
 ```bash
-docker run -d --name adoptme-api -p 8080:8080 \
-  -e MONGO_URL="mongodb://host.docker.internal:27017/adoptme" \
+docker network create adoptme-net
+```
+
+```bash
+docker run -d --name adoptme-mongo --network adoptme-net mongo:7
+```
+
+```bash
+docker run -d --name adoptme-api --network adoptme-net -p 8080:8080 \
+  -e MONGO_URL="mongodb://adoptme-mongo:27017/adoptme" \
   -e JWT_SECRET="tu_secreto" \
-  PENDIENTE_USUARIO/adoptme:1.0.0
+  pedroforteza14/adoptme:1.0.0
+```
+
+Comprobar que responde:
+
+```bash
+curl http://localhost:8080/health
 ```
 
 Ver los logs del contenedor:
 
 ```bash
 docker logs -f adoptme-api
+```
+
+Limpiar todo al terminar:
+
+```bash
+docker rm -f adoptme-api adoptme-mongo && docker network rm adoptme-net
 ```
 
 ### Opción 3 — build local de la imagen
@@ -330,6 +353,46 @@ CMD ["node", "src/server.js"]
 | **`USER node`** | El proceso corre sin privilegios de root, limitando el impacto de una vulnerabilidad en la aplicación. |
 | **`tini` como init** | Reenvía `SIGTERM` al proceso de Node y reapea procesos zombie, para que `docker stop` cierre la conexión a Mongo de forma ordenada en vez de matar el proceso a los 10 segundos. |
 | **`HEALTHCHECK` con `fetch` nativo** | Node 18+ trae `fetch` incorporado, así que no hace falta instalar `curl` ni `wget` solo para chequear salud. |
+
+---
+
+## Escaneo de seguridad
+
+La imagen se escaneó con [Trivy](https://github.com/aquasecurity/trivy):
+
+```bash
+trivy image --scanners vuln pedroforteza14/adoptme:1.0.0
+```
+
+### Resultado
+
+| Severidad | Cantidad |
+| --- | --- |
+| CRITICAL | 0 |
+| HIGH | 0 |
+| MEDIUM | 0 |
+| LOW | 0 |
+
+### Cómo se llegó a cero
+
+El primer escaneo devolvió **1 vulnerabilidad crítica, 7 altas y 8 medias**. Ninguna estaba en
+el código de la aplicación ni en sus dependencias: `npm audit --omit=dev` reportaba
+`found 0 vulnerabilities`. Todas venían de los paquetes que el CLI de **npm** trae embebidos
+dentro de la imagen base (`tar`, `sigstore`, `picomatch`, `brace-expansion`, `ip-address`),
+en `/usr/local/lib/node_modules/npm/`.
+
+Como la aplicación se ejecuta con `node src/server.js` y nunca necesita npm en runtime,
+el Dockerfile lo elimina de la etapa final:
+
+```dockerfile
+RUN apk add --no-cache tini \
+    && rm -rf /usr/local/lib/node_modules/npm \
+              /usr/local/bin/npm \
+              /usr/local/bin/npx
+```
+
+Esto no reduce el tamaño de la imagen —los archivos provienen de una capa base y el `rm`
+solo escribe un whiteout encima— pero elimina esa superficie de ataque y deja el escaneo limpio.
 
 ---
 
